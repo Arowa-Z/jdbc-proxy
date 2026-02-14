@@ -1,0 +1,260 @@
+/*
+ * Copyright © 2026 Arowa_Z (Arowa_Z@outlook.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.arowa.z.jdbc;
+
+import io.github.arowa.z.annotation.Api;
+import io.github.arowa.z.annotation.Event;
+
+import java.sql.*;
+import java.util.Map;
+import java.util.Properties;
+import java.util.concurrent.Executor;
+
+abstract class ProxyConnection extends ProxyWrapper implements JdbcConnection {
+    final Connection delegate;
+    final Driver driver;
+    final String url;
+
+    ProxyConnection(Connection delegate, Driver driver, String url) {
+        super(delegate);
+        this.delegate = delegate;
+        this.driver = driver;
+        this.url = url;
+    }
+
+    @Override
+    public abstract long getId();
+
+    @Override
+    public abstract String getUrl();
+
+    @Event
+    @Override
+    public abstract Statement createStatement() throws SQLException;
+
+    @Event
+    @Override
+    public abstract PreparedStatement prepareStatement(String sql) throws SQLException;
+
+    @Event
+    @Override
+    public abstract CallableStatement prepareCall(String sql) throws SQLException;
+
+    @Override
+    public abstract String nativeSQL(String sql) throws SQLException;
+
+    @Event
+    @Override
+    public abstract void setAutoCommit(boolean autoCommit) throws SQLException;
+
+    @Override
+    public abstract boolean getAutoCommit() throws SQLException;
+
+    @Event
+    @Override
+    public abstract void commit() throws SQLException;
+
+    @Event
+    @Override
+    public abstract void rollback() throws SQLException;
+
+    @Event
+    @Override
+    public abstract void close() throws SQLException;
+
+    @Override
+    public abstract boolean isClosed() throws SQLException;
+
+    @Override
+    public abstract DatabaseMetaData getMetaData() throws SQLException;
+
+    @Event
+    @Override
+    public abstract void setReadOnly(boolean readOnly) throws SQLException;
+
+    @Override
+    public abstract boolean isReadOnly() throws SQLException;
+
+    @Event
+    @Override
+    public abstract void setCatalog(String catalog) throws SQLException;
+
+    @Override
+    public abstract String getCatalog() throws SQLException;
+
+    @Event
+    @Override
+    public abstract void setTransactionIsolation(int level) throws SQLException;
+
+    @Override
+    public abstract int getTransactionIsolation() throws SQLException;
+
+    @Override
+    public abstract SQLWarning getWarnings() throws SQLException;
+
+    @Event
+    @Override
+    public abstract void clearWarnings() throws SQLException;
+
+    @Event
+    @Override
+    public abstract Statement createStatement(int resultSetType, int resultSetConcurrency) throws SQLException;
+
+    @Event
+    @Override
+    public abstract PreparedStatement prepareStatement(String sql, int resultSetType, int resultSetConcurrency) throws SQLException;
+
+    @Event
+    @Override
+    public abstract CallableStatement prepareCall(String sql, int resultSetType, int resultSetConcurrency) throws SQLException;
+
+    @Override
+    public abstract Map<String, Class<?>> getTypeMap() throws SQLException;
+
+    @Event
+    @Override
+    public abstract void setTypeMap(Map<String, Class<?>> map) throws SQLException;
+
+    @Event
+    @Override
+    public abstract void setHoldability(int holdability) throws SQLException;
+
+    @Override
+    public abstract int getHoldability() throws SQLException;
+
+    @Event
+    @Override
+    public abstract Savepoint setSavepoint() throws SQLException;
+
+    @Event
+    @Override
+    public abstract Savepoint setSavepoint(String name) throws SQLException;
+
+    @Event("rollbackSavepoint")
+    @Override
+    public abstract void rollback(Savepoint savepoint) throws SQLException;
+
+    @Event
+    @Override
+    public abstract void releaseSavepoint(Savepoint savepoint) throws SQLException;
+
+    @Event
+    @Override
+    public abstract Statement createStatement(int resultSetType, int resultSetConcurrency, int resultSetHoldability) throws SQLException;
+
+    @Event
+    @Override
+    public abstract PreparedStatement prepareStatement(String sql, int resultSetType, int resultSetConcurrency, int resultSetHoldability) throws SQLException;
+
+    @Event
+    @Override
+    public abstract CallableStatement prepareCall(String sql, int resultSetType, int resultSetConcurrency, int resultSetHoldability) throws SQLException;
+
+    @Event
+    @Override
+    public abstract PreparedStatement prepareStatement(String sql, int autoGeneratedKeys) throws SQLException;
+
+    @Event
+    @Override
+    public abstract PreparedStatement prepareStatement(String sql, int[] columnIndexes) throws SQLException;
+
+    @Event
+    @Override
+    public abstract PreparedStatement prepareStatement(String sql, String[] columnNames) throws SQLException;
+
+    @Override
+    public abstract Clob createClob() throws SQLException;
+
+    @Override
+    public abstract Blob createBlob() throws SQLException;
+
+    @Override
+    public abstract NClob createNClob() throws SQLException;
+
+    @Override
+    public abstract SQLXML createSQLXML() throws SQLException;
+
+    @Override
+    public abstract boolean isValid(int timeout) throws SQLException;
+
+    @Event
+    @Override
+    public abstract void setClientInfo(String name, String value) throws SQLClientInfoException;
+
+    @Event
+    @Override
+    public abstract void setClientInfo(Properties properties) throws SQLClientInfoException;
+
+    @Override
+    public abstract String getClientInfo(String name) throws SQLException;
+
+    @Override
+    public abstract Properties getClientInfo() throws SQLException;
+
+    @Override
+    public abstract Array createArrayOf(String typeName, Object[] elements) throws SQLException;
+
+    @Override
+    public abstract Struct createStruct(String typeName, Object[] attributes) throws SQLException;
+
+    @Event
+    @Override
+    public abstract void setSchema(String schema) throws SQLException;
+
+    @Override
+    public abstract String getSchema() throws SQLException;
+
+    @Event
+    @Override
+    public abstract void abort(Executor executor) throws SQLException;
+
+    @Event
+    @Override
+    public abstract void setNetworkTimeout(Executor executor, int milliseconds) throws SQLException;
+
+    @Override
+    public abstract int getNetworkTimeout() throws SQLException;
+
+    @Api(9)
+    @Event
+    @Override
+    public abstract void beginRequest() throws SQLException;
+
+    @Api(9)
+    @Event
+    @Override
+    public abstract void endRequest() throws SQLException;
+
+    @Api(9)
+    @Event
+    @Override
+    public abstract boolean setShardingKeyIfValid(ShardingKey shardingKey, ShardingKey superShardingKey, int timeout) throws SQLException;
+
+    @Api(9)
+    @Event
+    @Override
+    public abstract boolean setShardingKeyIfValid(ShardingKey shardingKey, int timeout) throws SQLException;
+
+    @Api(9)
+    @Event
+    @Override
+    public abstract void setShardingKey(ShardingKey shardingKey, ShardingKey superShardingKey) throws SQLException;
+
+    @Api(9)
+    @Event
+    @Override
+    public abstract void setShardingKey(ShardingKey shardingKey) throws SQLException;
+}
