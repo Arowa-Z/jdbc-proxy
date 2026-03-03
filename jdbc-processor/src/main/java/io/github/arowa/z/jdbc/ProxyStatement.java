@@ -97,6 +97,7 @@ abstract class ProxyStatement extends ProxyWrapper implements JdbcStatement {
     @Override
     public abstract ResultSet getResultSet() throws SQLException;
 
+    @Event
     @Override
     public abstract int getUpdateCount() throws SQLException;
 
@@ -188,6 +189,7 @@ abstract class ProxyStatement extends ProxyWrapper implements JdbcStatement {
     @Override
     public abstract boolean isCloseOnCompletion() throws SQLException;
 
+    @Event
     @Override
     public abstract long getLargeUpdateCount() throws SQLException;
 

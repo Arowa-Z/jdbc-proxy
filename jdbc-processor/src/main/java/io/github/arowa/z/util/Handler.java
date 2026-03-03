@@ -32,9 +32,7 @@ public abstract class Handler implements Factory {
 
     protected static final String GET_ID = "getId";
     protected static final String SOURCE = "source";
-    protected static final String ELAPSED = "elapsed";
-    protected static final String ERROR = "error";
-    protected static final String RESULT = "result";
+    protected static final String DELEGATE = "delegate";
     protected static final String THIS = "this";
     protected static final String SEPARATOR = ", ";
 
@@ -217,6 +215,15 @@ public abstract class Handler implements Factory {
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
+    protected final CtConditional<?> conditional(CtExpression<?> condition, CtExpression thenExpression, CtExpression elseExpression) {
+        var conditional = createConditional();
+        conditional.setCondition((CtExpression) condition);
+        conditional.setThenExpression(thenExpression);
+        conditional.setElseExpression(elseExpression);
+        return conditional;
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
     protected final CtIf ifBlock(CtExpression<?> condition, CtStatement... statements) {
         var ifCode = createIf();
         ifCode.setCondition((CtExpression) condition);
@@ -240,17 +247,16 @@ public abstract class Handler implements Factory {
         return tryCode;
     }
 
+    protected String docLink(CtJavaDoc doc, CtTypeReference<?> type) {
+        return docLink(doc, type, type.getSimpleName());
+    }
+
     @SuppressWarnings({"rawtypes", "unchecked"})
-    protected final void docLink(CtJavaDoc doc, CtTypeReference<?> type, String text) {
+    protected final String docLink(CtJavaDoc doc, CtTypeReference<?> type, String text) {
         if (!doc.getReferencedTypes().contains(type)) {
             doc.addAnnotation(createAnnotation((CtTypeReference) type));
         }
-        var format = "{@link %s}".formatted(text);
-        var content = doc.getContent();
-        if (content != null) {
-            format = content + format;
-        }
-        doc.setContent(format);
+        return "{@link %s}".formatted(text);
     }
 
     protected final boolean todo(CtExecutable<?> method) {

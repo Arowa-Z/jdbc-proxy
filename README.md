@@ -6,28 +6,20 @@
 
 # jdbc-proxy
 
-A lightweight, **compile-time static-proxy based** JDBC state-change listener library.
-Provides event-listening capabilities for side-effect methods of objects such as `Driver`, `Connection`, `Statement`, and `ResultSet`.
+A lightweight, **compile-time static-proxy based** JDBC interception library.
+Provides interception capabilities for side-effect methods of objects such as `Driver`, `Connection`, `Statement`, and `ResultSet`.
 
-> ✔ Observe only — does not modify return values  
+> ✔ Intercept side-effect methods  
 > ✔ No bytecode enhancement  
 > ✔ No Java Agent  
 > ✔ No runtime dependencies  
-> ✔ Java 8+  
+> ✔ Java 8+
 
 ---
 
 ## One-line summary
 
-Using static proxy classes generated at build time, JDBC method calls are intercepted at runtime and the corresponding listeners are triggered.
-Listeners can observe:
-
-* Method elapsed time
-* Exception information
-* Return values (read-only observation)
-* Original parameters
-
-But **they will not modify the original method's return value**.
+Using static proxy classes generated at build time, JDBC method calls are intercepted at runtime and the corresponding listener interfaces receive the **delegate** and original parameters. Listeners are responsible for invoking the delegate, handling timing, exceptions, and return values as needed — the library no longer collects or forwards elapsed/exception/return information on the caller's behalf.
 
 ---
 
@@ -39,14 +31,14 @@ Maven:
 <dependency>
   <groupId>io.github.arowa-z</groupId>
   <artifactId>jdbc-proxy</artifactId>
-  <version>0.0.1</version>
+  <version>0.0.2</version>
 </dependency>
 ```
 
 Gradle:
 
 ```kotlin
-implementation("io.github.arowa-z:jdbc-proxy:0.0.1")
+implementation("io.github.arowa-z:jdbc-proxy:0.0.2")
 ```
 
 > The published package already includes all proxy and listener implementation code; consumers do not need to enable an annotationProcessor.
@@ -57,31 +49,31 @@ implementation("io.github.arowa-z:jdbc-proxy:0.0.1")
 
 ```java
 import io.github.arowa.z.JdbcProxy;
-import io.github.arowa.z.JdbcResultSet;
 import io.github.arowa.z.JdbcStatement;
 import io.github.arowa.z.OnStatementExecuteQuery;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.ResultSet;
-import java.sql.Statement;
+import java.sql.*;
 
 public class Main {
     public static void main(String[] args) throws Throwable {
         JdbcProxy proxy = JdbcProxy.of("proxy", new OnStatementExecuteQuery() {
-            @Override
-            public void onExecuteQuery(
-                    JdbcStatement source,
-                    long elapsed,
-                    Throwable error,
-                    JdbcResultSet result,
-                    String sql) throws Throwable {
 
-                if (error != null) {
-                    System.err.println("SQL failed: " + sql + ", err=" + error);
-                } else {
-                    System.out.println("SQL succeeded: " + sql
-                            + ", elapsed (ms)=" + (elapsed / 1_000_000));
+            @Override
+            public ResultSet onExecuteQuery(JdbcStatement source, Statement delegate, String sql) throws SQLException {
+                Throwable error = null;
+                long elapsed = System.nanoTime();
+                try {
+                    return delegate.executeQuery(sql);
+                } catch (Throwable throwable) {
+                    error = throwable;
+                    throw throwable;
+                } finally {
+                    if (error != null) {
+                        System.err.println("SQL failed: " + sql + ", err=" + error);
+                    } else {
+                        System.out.println("SQL succeeded: " + sql + ", elapsed (ms)=" + ((System.nanoTime() - elapsed)
+                                / 1_000_000));
+                    }
                 }
             }
         });
@@ -100,13 +92,13 @@ public class Main {
 }
 ```
 
-After running the example you will see output showing the SQL execution time.
+This example demonstrates the interception model: the listener receives the real delegate and must call it (and may measure elapsed time, catch exceptions, inspect/modify results, etc.) — the library does not perform or forward timing/exception/result bookkeeping for you.
 
 ---
 
 ## Design goals
 
-* Strong observing capabilities
+* Strong interception capability for side-effect methods
 * Zero intrusion for callers
 * Zero intrusion for the JVM
 * Predictable behavior
@@ -125,9 +117,11 @@ After running the example you will see output showing the SQL execution time.
 
 All proxy code is generated at build time, and the final published package contains the complete implementation.
 
-### 2️⃣ Observe-only design
+### 2️⃣ Interception design
 
-Listeners only observe invocation behavior — they do not change original method return values, parameters, or execution flow. If a listener throws an exception, that exception will propagate through the call chain (use with caution).
+Listeners now receive the delegate object and the original method parameters and are expected to invoke the delegate themselves (if appropriate). The library no longer provides or forwards helper metadata such as method elapsed time, exception objects, or return summaries. This gives consumers full control: measure time, handle exceptions, transform or wrap return values — everything is in your hands.
+
+> Note: because listeners can control invocation, use caution to preserve expected semantics and resource handling.
 
 ### 3️⃣ Listener naming convention
 
@@ -160,7 +154,7 @@ Depends only on the standard JDBC API; no reliance on ASM, ByteBuddy, Spring, or
 
 ## Performance notes
 
-Because it uses static proxies, the overhead is limited to a Java method call and listener dispatching, making it suitable for high-frequency SQL scenarios.
+Because it uses static proxies, the base overhead is limited to method dispatch and listener invocation. The overall cost depends on listener implementations (for example, if listeners perform timing, synchronous I/O, or heavy processing). Keep listener work minimal for high-frequency scenarios.
 
 ---
 

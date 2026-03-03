@@ -6,28 +6,20 @@
 
 # jdbc-proxy
 
-轻量级、**基于静态代理**的 JDBC 状态变更监听库。  
-为 `Driver` / `Connection` / `Statement` / `ResultSet` 等对象的副作用方法提供事件监听能力。
+轻量级、**基于静态代理**的 JDBC 拦截库。  
+为 `Driver` / `Connection` / `Statement` / `ResultSet` 等对象的副作用方法提供拦截能力。
 
-> ✔ 只监听，不修改返回值  
+> ✔ 拦截副作用方法  
 > ✔ 无字节码增强  
 > ✔ 无 Java Agent  
 > ✔ 无运行时依赖  
-> ✔ Java 8+  
+> ✔ Java 8+
 
 ---
 
 ## 一句话说明
 
-通过编译期生成的静态代理类，在运行时拦截 JDBC 方法调用，并触发对应监听器。  
-监听器可以观察：
-
-* 方法耗时
-* 异常信息
-* 返回值（只读观察）
-* 原始参数
-
-但**不会修改原方法返回值**。
+通过编译期生成的静态代理类，在运行时拦截 JDBC 方法调用，并把**delegate（真实对象）**与原始参数传给监听器。监听器负责是否调用 delegate、如何测时、如何处理异常以及如何处理/修改返回值——库本身**不再**代为收集或传递耗时/异常/返回等信息。
 
 ---
 
@@ -39,14 +31,14 @@ Maven：
 <dependency>
   <groupId>io.github.arowa-z</groupId>
   <artifactId>jdbc-proxy</artifactId>
-  <version>0.0.1</version>
+  <version>0.0.2</version>
 </dependency>
 ```
 
 Gradle：
 
 ```kotlin
-implementation("io.github.arowa-z:jdbc-proxy:0.0.1")
+implementation("io.github.arowa-z:jdbc-proxy:0.0.2")
 ```
 
 > 发布包已包含全部代理与监听器实现代码，使用方无需启用 annotationProcessor。
@@ -57,31 +49,31 @@ implementation("io.github.arowa-z:jdbc-proxy:0.0.1")
 
 ```java
 import io.github.arowa.z.JdbcProxy;
-import io.github.arowa.z.JdbcResultSet;
 import io.github.arowa.z.JdbcStatement;
 import io.github.arowa.z.OnStatementExecuteQuery;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.ResultSet;
-import java.sql.Statement;
+import java.sql.*;
 
 public class Main {
     public static void main(String[] args) throws Throwable {
         JdbcProxy proxy = JdbcProxy.of("proxy", new OnStatementExecuteQuery() {
-            @Override
-            public void onExecuteQuery(
-                    JdbcStatement source,
-                    long elapsed,
-                    Throwable error,
-                    JdbcResultSet result,
-                    String sql) throws Throwable {
 
-                if (error != null) {
-                    System.err.println("SQL failed: " + sql + ", err=" + error);
-                } else {
-                    System.out.println("SQL succeeded: " + sql
-                            + ", elapsed (ms)=" + (elapsed / 1_000_000));
+            @Override
+            public ResultSet onExecuteQuery(JdbcStatement source, Statement delegate, String sql) throws SQLException {
+                Throwable error = null;
+                long elapsed = System.nanoTime();
+                try {
+                    return delegate.executeQuery(sql);
+                } catch (Throwable throwable) {
+                    error = throwable;
+                    throw throwable;
+                } finally {
+                    if (error != null) {
+                        System.err.println("SQL failed: " + sql + ", err=" + error);
+                    } else {
+                        System.out.println("SQL succeeded: " + sql + ", elapsed (ms)=" + ((System.nanoTime() - elapsed)
+                                / 1_000_000));
+                    }
                 }
             }
         });
@@ -100,17 +92,17 @@ public class Main {
 }
 ```
 
-运行示例后，你会看到 SQL 执行耗时输出。
+示例展示了拦截模型：监听器会拿到真实 delegate，并负责是否以及如何调用 delegate（例如测时、捕获异常、检查或转换结果等）。库不会为你自动记录耗时/异常/返回等信息。
 
 ---
 
 ## 设计目标
 
-* 监听能力强
+* 强大的拦截能力
 * 对调用方零侵入
 * 对 JVM 零侵入
-* 行为可预测
-* 性能可控
+* 可预测的行为
+* 可控的性能
 
 ---
 
@@ -125,9 +117,11 @@ public class Main {
 
 所有代理代码在构建阶段生成，最终发布包已包含完整实现。
 
-### 2️⃣ Observe-Only 设计
+### 2️⃣ 拦截设计（用户可控）
 
-监听器仅观察调用行为，不会改变原方法返回值、参数或执行流程。若监听器抛出异常，异常将沿调用链抛出（谨慎使用）。
+监听器将收到 delegate 对象与原始方法参数，监听器应当在需要时主动调用 delegate。库不再提供额外的辅助元信息（如方法耗时、异常对象或返回摘要），这些由使用者自行采集与处理。此设计赋予使用者最大灵活性：可以自行测时、异常处理、返回值包装或替换等。
+
+> 注意：监听器可能会影响调用链行为，务必谨慎处理资源与语义一致性。
 
 ### 3️⃣ 监听器命名规则
 
@@ -160,7 +154,7 @@ public class Main {
 
 ## 性能说明
 
-采用静态代理方式，额外开销仅为 Java 方法调用与监听器分发开销，适合高频 SQL 场景。
+采用静态代理方式，基础开销为方法分发与监听器调用。总体成本取决于监听器的实现（例如测时、同步 I/O 或重计算会带来额外开销）。高频场景建议将监听器逻辑保持轻量或异步化处理。
 
 ---
 
